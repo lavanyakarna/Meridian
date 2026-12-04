@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "portfolio-sim"
+version = "1.0.0"
+description = "Autonomous Multi-Agent Portfolio Management System with Deterministic Pre-Trade Compliance Gate and ACID SQL Ledger"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "scipy",
+    "scikit-learn",
+    "pydantic",
+]
+
+[project.scripts]
+portfolio-sim = "portfolio_sim.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
