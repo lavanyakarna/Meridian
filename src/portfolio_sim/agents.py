@@ -234,12 +234,35 @@ class SignalAgent:
 class AllocationAgent:
     """
     Solves a regime-adaptive, L2-regularized mean-variance optimization problem
-    per client account to propose target weights.
+    per client account using SLSQP with exact analytical Jacobians.
     """
 
     def __init__(self, assets: list[Asset]) -> None:
         self.assets = assets
         self.asset_ids = [a.asset_id for a in assets]
+
+        # Pre-index shared issuers & sectors (only needed when >= 2 assets share one)
+        issuer_groups: dict[str, list[int]] = {}
+        sector_groups: dict[str, list[int]] = {}
+        for i, a in enumerate(assets):
+            issuer_groups.setdefault(a.issuer, []).append(i)
+            sector_groups.setdefault(a.sector, []).append(i)
+
+        self._shared_issuer_vecs: list[np.ndarray] = []
+        for idxs in issuer_groups.values():
+            if len(idxs) >= 2:
+                v = np.zeros(len(assets), dtype=np.float64)
+                v[idxs] = 1.0
+                self._shared_issuer_vecs.append(v)
+
+        self._shared_sector_vecs: list[np.ndarray] = []
+        for idxs in sector_groups.values():
+            if len(idxs) >= 2:
+                v = np.zeros(len(assets), dtype=np.float64)
+                v[idxs] = 1.0
+                self._shared_sector_vecs.append(v)
+
+        self._ones = np.ones(len(assets), dtype=np.float64)
 
     def target_weights(
         self,
@@ -254,31 +277,34 @@ class AllocationAgent:
 
         # Regime adjustments (defensive shifts during adverse market moods)
         if regime.regime_label == RegimeLabel.HIGH_VOL:
-            eq_scale, extra_cash, dur_penalty, credit_penalty = 0.62, 0.05, 0.002, 0.015
+            eq_scale, extra_cash, dur_penalty, credit_penalty = 0.65, 0.04, 0.002, 0.015
         elif regime.regime_label == RegimeLabel.CREDIT_STRESS:
-            eq_scale, extra_cash, dur_penalty, credit_penalty = 0.76, 0.03, 0.002, 0.025
+            eq_scale, extra_cash, dur_penalty, credit_penalty = 0.78, 0.025, 0.002, 0.022
         elif regime.regime_label == RegimeLabel.RATE_HIKE:
-            eq_scale, extra_cash, dur_penalty, credit_penalty = 0.86, 0.03, 0.010, 0.006
+            eq_scale, extra_cash, dur_penalty, credit_penalty = 0.88, 0.025, 0.010, 0.005
         else:  # RISK_ON or WARMUP
-            eq_scale, extra_cash, dur_penalty, credit_penalty = 0.96, 0.01, 0.000, 0.000
+            eq_scale, extra_cash, dur_penalty, credit_penalty = 0.96, 0.012, 0.000, 0.000
 
-        target_cash = min(0.50, ips.min_cash_pct + extra_cash)
+        target_cash = min(0.45, ips.min_cash_pct + extra_cash)
         investable = max(0.0, 1.0 - target_cash)
         target_eq_cap = ips.max_equity_pct * eq_scale
 
         # Risk aversion lambda mapped from client risk tier (1=safest -> 5=most aggressive)
         risk_aversion = {1: 12.0, 2: 8.0, 3: 5.0, 4: 3.0, 5: 2.0}[client.risk_tier]
-        l2_reg = 0.14  # Encourages broad diversification across eligible issuers
+        l2_reg = 0.12  # Smooth diversification across eligible issuers
 
         mu = np.array([signals.expected_returns[aid] for aid in self.asset_ids], dtype=np.float64)
         bounds: list[tuple[float, float]] = []
         eq_mask = np.zeros(n, dtype=np.float64)
         dur_vec = np.zeros(n, dtype=np.float64)
 
+        issuer_cap = ips.max_single_issuer_pct * 0.975
+        sector_cap = ips.max_sector_pct * 0.975
+        dur_cap = ips.max_portfolio_duration * 0.970
+
         for i, a in enumerate(self.assets):
             rating = live_ratings[a.asset_id]
 
-            # Eligibility screening
             if client.esg_restricted and not a.is_esg_eligible:
                 bounds.append((0.0, 0.0))
                 continue
@@ -289,7 +315,6 @@ class AllocationAgent:
                 bounds.append((0.0, 0.0))
                 continue
 
-            # Regime-specific expected-return tilt
             if a.is_bond:
                 mu[i] -= dur_penalty * a.duration_years
                 if a.asset_class == AssetClass.CORP_BOND:
@@ -298,12 +323,10 @@ class AllocationAgent:
                 if regime.regime_label in (RegimeLabel.HIGH_VOL, RegimeLabel.CREDIT_STRESS):
                     mu[i] += 0.025
                 if client.profile_type == ProfileType.TREASURY:
-                    bounds.append((0.0, 0.03))  # Corporate treasuries hold minimal gold
+                    bounds.append((0.0, 0.03))
                     continue
 
-            # Leave exact issuer/sector/fee clipping slightly tight so the Compliance Gate
-            # acts as the hard deterministic backstop on real portfolio dynamics.
-            upper = min(ips.max_single_issuer_pct * 0.99, investable)
+            upper = min(issuer_cap, investable)
             if a.asset_class == AssetClass.EQUITY:
                 eq_mask[i] = 1.0
                 upper = min(upper, target_eq_cap)
@@ -319,28 +342,42 @@ class AllocationAgent:
         cov = signals.cov_matrix
 
         def objective(w: np.ndarray) -> float:
-            port_var = float(w @ cov @ w)
-            port_ret = float(mu @ w)
-            return 0.5 * risk_aversion * port_var - port_ret + 0.5 * l2_reg * float(w @ w)
+            return 0.5 * risk_aversion * float(w @ cov @ w) - float(mu @ w) + 0.5 * l2_reg * float(w @ w)
 
         def grad(w: np.ndarray) -> np.ndarray:
             return risk_aversion * (cov @ w) - mu + l2_reg * w
 
-        constraints = [
-            {"type": "ineq", "fun": lambda w: investable - np.sum(w)},
-            {"type": "ineq", "fun": lambda w: target_eq_cap - float(eq_mask @ w)},
-            {"type": "ineq", "fun": lambda w: (ips.max_portfolio_duration * 0.96) - float(dur_vec @ w)},
+        # Exact linear analytical Jacobians eliminate 20x finite-difference evaluations
+        ones = self._ones
+        neg_ones = -ones
+        constraints: list[dict[str, object]] = [
+            {"type": "ineq", "fun": lambda w: investable - float(ones @ w), "jac": lambda w: neg_ones},
         ]
+        if target_eq_cap > 0.0 and float(np.sum(eq_mask)) > 0.0:
+            neg_eq = -eq_mask
+            constraints.append(
+                {"type": "ineq", "fun": lambda w: target_eq_cap - float(eq_mask @ w), "jac": lambda w: neg_eq}
+            )
+        if float(np.sum(dur_vec)) > 0.0:
+            neg_dur = -dur_vec
+            constraints.append(
+                {"type": "ineq", "fun": lambda w: dur_cap - float(dur_vec @ w), "jac": lambda w: neg_dur}
+            )
+        for v in self._shared_issuer_vecs:
+            neg_v = -v
+            constraints.append(
+                {"type": "ineq", "fun": lambda w, vec=v: issuer_cap - float(vec @ w), "jac": lambda w, nv=neg_v: nv}
+            )
+        for v in self._shared_sector_vecs:
+            neg_v = -v
+            constraints.append(
+                {"type": "ineq", "fun": lambda w, vec=v: sector_cap - float(vec @ w), "jac": lambda w, nv=neg_v: nv}
+            )
 
-        # Ensure minimum deployment so optimizer doesn't sit idle in cash
-        min_deploy = min(investable * 0.92, sum(hi for _, hi in bounds) * 0.85)
-        constraints.append({"type": "ineq", "fun": lambda w: np.sum(w) - min_deploy})
-
-        # Feasible uniform starting point
+        # Strictly feasible interior starting point
         w0 = np.zeros(n, dtype=np.float64)
-        per_asset = investable / len(eligible)
         for i in eligible:
-            w0[i] = min(per_asset, bounds[i][1])
+            w0[i] = min(0.03, bounds[i][1])
 
         res = minimize(
             objective,
@@ -349,7 +386,7 @@ class AllocationAgent:
             method="SLSQP",
             bounds=bounds,
             constraints=constraints,
-            options={"maxiter": 60, "ftol": 1e-7},
+            options={"maxiter": 35, "ftol": 1e-5},
         )
 
         w_opt = res.x if (res.success and np.all(np.isfinite(res.x))) else w0
@@ -361,17 +398,17 @@ class AllocationAgent:
         return {
             self.asset_ids[i]: float(w_opt[i])
             for i in range(n)
-            if w_opt[i] > 0.005  # Drop tiny <0.5% dust allocations
+            if w_opt[i] > 0.008  # Skip tiny <0.8% dust positions
         }
 
 
 class RebalanceAgent:
     """
     Converts target weights into concrete SELL-then-BUY order proposals using
-    drift-band triggers and minimum trade thresholds to curb turnover & fees.
+    drift-band triggers, rebalance cooldown, and minimum trade thresholds.
     """
 
-    def __init__(self, cooldown_days: int = 5) -> None:
+    def __init__(self, cooldown_days: int = 15) -> None:
         self.cooldown_days = cooldown_days
         self._last_rebalance_day: dict[str, int] = {}
 
@@ -398,7 +435,8 @@ class RebalanceAgent:
 
         if not is_initial:
             last_day = self._last_rebalance_day.get(client.client_id, -999)
-            if (day_index - last_day) < self.cooldown_days:
+            min_gap = 5 if regime_changed else self.cooldown_days
+            if (day_index - last_day) < min_gap:
                 return []
 
             max_drift = max(
@@ -420,7 +458,6 @@ class RebalanceAgent:
             tgt_val = tgt_w * nav
             delta_val = tgt_val - curr_val
 
-            # Skip tiny trades unless executing a complete exit to 0%
             is_full_exit = tgt_w == 0.0 and curr_val > 1.0
             if not is_full_exit and abs(delta_val) < client.ips.min_trade_inr:
                 continue
@@ -460,7 +497,7 @@ class RebalanceAgent:
                         )
                     )
 
-        orders = sells + buys  # Always SELL first to free cash before BUYing
+        orders = sells + buys
         if orders:
             self._last_rebalance_day[client.client_id] = day_index
         return orders

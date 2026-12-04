@@ -96,7 +96,7 @@ def run_simulation(
     regime_agent = RegimeAgent(universe.assets, seed=seed)
     signal_agent = SignalAgent(universe.assets, lookback_days=60)
     alloc_agent = AllocationAgent(universe.assets)
-    rebal_agent = RebalanceAgent(cooldown_days=5)
+    rebal_agent = RebalanceAgent(cooldown_days=15)
     gate = ComplianceGate(universe.asset_map)
 
     states: dict[str, PortfolioState] = {
@@ -137,8 +137,8 @@ def run_simulation(
             refresh_targets = (
                 d == 0
                 or regime_changed
-                or (d % 10 == 0)
-                or (universe.shock_tags_by_day[d] is not None)
+                or (d % 21 == 0)
+                or (universe.shock_tags_by_day[d] == "CREDIT_DOWNGRADE_BB")
             )
             signals = signal_agent.estimate(d, prices_upto_t) if refresh_targets else None
 
