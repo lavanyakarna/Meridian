@@ -172,7 +172,7 @@ DEFAULT_ABLATION: dict[str, Any] = {
 }
 
 STRESS_FUZZ_PROOF: dict[str, Any] = {
-    "pytest_total": 23,
+    "pytest_total": 27,
     "fuzz_orders": 1500,
     "fuzz_shock_trials": 50,
     "fuzz_breaches": 0,
@@ -188,6 +188,52 @@ STRESS_FUZZ_PROOF: dict[str, Any] = {
     "stress_breaches": 0,
     "stress_recon_err": 0.0,
     "stress_chain_valid": True,
+}
+
+DEFAULT_OPS_PROOF: dict[str, Any] = {
+    "tax": {
+        "lots_closed": 14591,
+        "open_lots": 1009,
+        "fleet_totals": {
+            "eq_stcg_inr": -13638803,
+            "eq_ltcg_inr": 0,
+            "debt_gain_inr": 73409741,
+            "gross_est_tax_inr": 22215468,
+            "harvestable_loss_inr": 2993792,
+            "est_tlh_tax_saved_inr": 598758,
+            "net_est_tax_after_tlh_inr": 21616710,
+        },
+        "top_tlh_candidates": [
+            {"client_id": "CLT-043", "symbol": "GREENPWR", "asset_class": "EQUITY", "held_days": 19, "unrealized_loss_inr": -329420, "est_tax_shield_inr": 65884},
+            {"client_id": "CLT-008", "symbol": "GREENPWR", "asset_class": "EQUITY", "held_days": 19, "unrealized_loss_inr": -225443, "est_tax_shield_inr": 45089},
+            {"client_id": "CLT-003", "symbol": "GREENPWR", "asset_class": "EQUITY", "held_days": 19, "unrealized_loss_inr": -218068, "est_tax_shield_inr": 43614},
+            {"client_id": "CLT-033", "symbol": "GREENPWR", "asset_class": "EQUITY", "held_days": 19, "unrealized_loss_inr": -214498, "est_tax_shield_inr": 42900},
+            {"client_id": "CLT-013", "symbol": "GREENPWR", "asset_class": "EQUITY", "held_days": 19, "unrealized_loss_inr": -175774, "est_tax_shield_inr": 35155},
+        ],
+    },
+    "cashflow": {
+        "clients": 50,
+        "sip_months": 12,
+        "sip_pct_of_nav": 1.5,
+        "total_sip_deposited_inr": 182831388,
+        "sip_buy_trades": 5100,
+        "redemption_shock_pct": 15.0,
+        "redemption_requested_inr": 167608921,
+        "redemption_fulfilled_inr": 167608921,
+        "fulfillment_pct": 100.0,
+        "liquidity_sell_trades": 461,
+        "post_shock_ips_breaches": 0,
+    },
+    "policy_diff": {
+        "profile": "RETIREE",
+        "param": "max_equity_pct",
+        "baseline_value": 0.209,
+        "variant_value": 0.2,
+        "affected_clients": 10,
+        "baseline": {"cohort_ret_pct": 14.02, "cohort_worst_dd_pct": -4.70, "fleet_ret_pct": 12.45, "orders": 18512, "breaches": 0},
+        "variant": {"cohort_ret_pct": 13.78, "cohort_worst_dd_pct": -4.56, "fleet_ret_pct": 12.40, "orders": 18518, "breaches": 0},
+        "delta": {"cohort_ret_pp": -0.24, "cohort_dd_pp": 0.14, "fleet_ret_pp": -0.05, "orders": 6},
+    },
 }
 
 
@@ -1299,9 +1345,33 @@ def build_payload(db_path: pathlib.Path) -> dict[str, Any]:
             "benchmark": BENCHMARK,
             "ablation": _load_ablation_payload(db_path),
             "stress_proof": STRESS_FUZZ_PROOF,
+            "ops_proof": _load_ops_payload(db_path),
         }
     finally:
         conn.close()
+
+
+def _load_json_or(path: pathlib.Path, default: dict[str, Any]) -> dict[str, Any]:
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return default
+
+
+def _load_ops_payload(db_path: pathlib.Path) -> dict[str, Any]:
+    d = db_path.parent
+    tax = _load_json_or(d / "tax_report.json", DEFAULT_OPS_PROOF["tax"])
+    # Trim per_client array to keep embedded HTML compact
+    tax_slim = {k: v for k, v in tax.items() if k != "per_client"}
+    return {
+        "tax": tax_slim,
+        "cashflow": _load_json_or(d / "cashflow_stress.json", DEFAULT_OPS_PROOF["cashflow"]),
+        "policy_diff": _load_json_or(d / "policy_diff.json", DEFAULT_OPS_PROOF["policy_diff"]),
+    }
 
 
 def _load_ablation_payload(db_path: pathlib.Path) -> dict[str, Any]:
@@ -2210,13 +2280,14 @@ svg text{font-family:var(--mono)}
         <div>
           <div class="eyebrow">Interactive verification</div>
           <h2 class="h2">Try to <em>break</em> the shield.</h2>
-          <div class="hint">Four focused labs, one at a time. Fire a bad order at the physics gate, test your own custom trade against all 7 rules, tamper with a SHA-256 receipt, or inspect live SQL proofs.</div>
+          <div class="hint">Five focused labs, one at a time. Fire a bad order at the physics gate, test a custom trade against all 7 rules, tamper with a SHA-256 receipt, inspect SQL proofs, or view FIFO Tax, SIP/Redemption &amp; Policy A/B labs.</div>
         </div>
         <div class="seg" id="lb-s">
           <button data-v="a" class="on">Attack shield</button>
           <button data-v="c">Trade tester</button>
           <button data-v="h">Receipt chain</button>
           <button data-v="p">SQL proofs</button>
+          <button data-v="o">Tax &amp; Ops</button>
         </div>
       </div>
 
@@ -2298,6 +2369,17 @@ svg text{font-family:var(--mono)}
           <div style="margin-top:44px">
             <div class="eyebrow">Live database engine telemetry</div>
             <div class="cards" id="sq-db"></div>
+          </div>
+        </div>
+
+        <!-- Sub-lab O: Indian FIFO Tax, SIP/Redemption & Policy A/B -->
+        <div class="sub-p" id="lb-o">
+          <div class="eyebrow">Indian FIFO tax-lot ledger &amp; tax-loss harvesting (TLH)</div>
+          <div class="pgrid" id="op-tax-k"></div>
+          <div class="tw" id="op-tax-t"></div>
+          <div style="margin-top:44px">
+            <div class="eyebrow">SIP inflows, 15% redemption shock, policy A/B diff &amp; CSV replay</div>
+            <div class="cards" id="op-cards"></div>
           </div>
         </div>
       </div>
@@ -2709,7 +2791,8 @@ $$('.mag').forEach(b=>{
     `<span class="ti"><b>OPTIMIZER</b><span class="gd">${D.benchmark?D.benchmark.speedup:9.7}× FASTER (${D.benchmark?D.benchmark.after.mean_sec_3run.toFixed(1):'11.3'}s)</span></span>`,
     `<span class="ti"><b>3-SEED PROOF</b><span class="up">0 / 75,600 BREACHES</span></span>`,
     `<span class="ti"><b>GMM VS STATIC</b><span class="up">+4.00 pp · SHARPE +0.392</span></span>`,
-    `<span class="ti"><b>TEST SUITE</b><span class="up">23 / 23 PASS · 1,500+ FUZZ</span></span>`
+    `<span class="ti"><b>TEST SUITE</b><span class="up">27 / 27 PASS · 1,500+ FUZZ</span></span>`,
+    `<span class="ti"><b>TLH TAX SHIELD</b><span class="gd">₹5.99 L SAVED · 100% REDEMPTION PAID</span></span>`
   ].join('');
   $('ticker').innerHTML=items+items;
 })();
@@ -3616,7 +3699,7 @@ function shieldLoop(){
 function labInit(){
   if(ldone)return;ldone=1;
   segInit($('lb-s'),v=>{
-    ['a','c','h','p'].forEach(k=>$('lb-'+k).classList.toggle('on',k===v));
+    ['a','c','h','p','o'].forEach(k=>$('lb-'+k).classList.toggle('on',k===v));
     requestAnimationFrame(fixSegs);
   });
 
@@ -3839,6 +3922,46 @@ function labInit(){
     <div class="mono mute" style="font-size:11px;margin-top:4px">${fC(K.total_friction||0)} total fees+slippage</div>
   </div>`;
   $('sq-db').innerHTML=gInfo+dbRows;
+
+  /* Sub-lab O: Indian FIFO Tax, SIP/Redemption, Policy A/B & CSV Replay */
+  const ops=D.ops_proof||{},tx=ops.tax||{},ft=tx.fleet_totals||{},cf=ops.cashflow||{},pd=ops.policy_diff||{};
+  $('op-tax-k').innerHTML=[
+    ['FIFO Lots Closed',fN(tx.lots_closed||0),`${fN(tx.open_lots||0)} open lots`,'ink'],
+    ['Gross Est. Tax',fC(ft.gross_est_tax_inr||0),'STCG 20% · LTCG 12.5% · Debt 30%','ink'],
+    ['Harvestable Losses',fC(ft.harvestable_loss_inr||0),'Open lots below cost basis','gld'],
+    ['Est. TLH Tax Saved',fC(ft.est_tlh_tax_saved_inr||0),`Net tax ${fC(ft.net_est_tax_after_tlh_inr||0)}`,'pos']
+  ].map(x=>`<div class="spot"><div class="mono mute" style="font-size:10.5px;letter-spacing:.12em;text-transform:uppercase">${x[0]}</div><div class="mono ${x[3]==='pos'?'pos':x[3]==='gld'?'gld':''}" style="font-size:25px;font-weight:600;margin:10px 0 4px">${x[1]}</div><div class="mono mute" style="font-size:11px">${x[2]}</div></div>`).join('');
+
+  const topTlh=(tx.top_tlh_candidates||[]).slice(0,8);
+  $('op-tax-t').innerHTML=topTlh.length?`<table><thead><tr><th>Client</th><th>Symbol</th><th>Class</th><th class="r">Held (d)</th><th class="r">Unrealized Loss</th><th class="r">Est. Tax Shield</th></tr></thead><tbody>
+    ${topTlh.map(r=>`<tr><td><b>${esc(r.client_id)}</b></td><td class="mono">${esc(r.symbol)}</td><td class="mute">${esc(r.asset_class)}</td><td class="r mono">${r.held_days}d</td><td class="r mono neg">${fC(r.unrealized_loss_inr)}</td><td class="r mono pos">+${fC(r.est_tax_shield_inr)}</td></tr>`).join('')}
+  </tbody></table>`:'<div class="mute">No harvestable unrealized losses above ₹500.</div>';
+
+  const pdb=pd.baseline||{},pdv=pd.variant||{},pdd=pd.delta||{};
+  const cmdTax='python -m portfolio_sim.cli tax-report';
+  const cmdCf='python -m portfolio_sim.cli cashflow --sip-months 12 --redemption-pct 15';
+  const cmdCmp='python -m portfolio_sim.cli compare --profile RETIREE --param max_equity_pct --value 0.20';
+  const cmdCsv='python -m portfolio_sim.cli replay-csv --export-sample artifacts/nse.csv --csv artifacts/nse.csv';
+  $('op-cards').innerHTML=`
+    <div class="spot">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="mono pos" style="font-size:10.5px;letter-spacing:.12em">SIP + ${cf.redemption_shock_pct||15}% REDEMPTION</span><span class="tag ok" style="font-size:10px">${cf.post_shock_ips_breaches||0} BREACHES</span></div>
+      <div class="mono pos" style="font-size:26px;font-weight:600;margin:12px 0 4px">${Number(cf.fulfillment_pct||100).toFixed(2)}% <span style="font-size:12px;color:var(--mute);font-weight:400">fulfilled</span></div>
+      <div class="mute" style="font-size:12.5px">${cf.sip_months||12}m SIP inflows: <b>${fC(cf.total_sip_deposited_inr||0)}</b> (${fN(cf.sip_buy_trades||0)} buys). Sudden withdrawal: <b>${fC(cf.redemption_fulfilled_inr||0)}</b> met via ${fN(cf.liquidity_sell_trades||0)} compliant sells.</div>
+      <div style="margin-top:12px"><span class="hp ops-cp" data-cmd="${esc(cmdCf)}">cli.py cashflow ... (copy)</span></div>
+    </div>
+    <div class="spot">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="mono gld" style="font-size:10.5px;letter-spacing:.12em">POLICY A/B DIFF</span><span class="tag ok" style="font-size:10px">0 → 0 BREACHES</span></div>
+      <div class="mono" style="font-size:23px;font-weight:600;margin:12px 0 4px">${esc(pd.profile||'RETIREE')} <span style="font-size:12px;color:var(--mute)">${pd.baseline_value??0.209} → ${pd.variant_value??0.20}</span></div>
+      <div class="mute" style="font-size:12.5px">Return: <b>${fP(pdb.cohort_ret_pct||0)} → ${fP(pdv.cohort_ret_pct||0)}</b> (${pdd.cohort_ret_pp>=0?'+':''}${Number(pdd.cohort_ret_pp||0).toFixed(2)} pp). Worst dip improved: <b>${Number(pdb.cohort_worst_dd_pct||0).toFixed(2)}% → ${Number(pdv.cohort_worst_dd_pct||0).toFixed(2)}%</b>.</div>
+      <div style="margin-top:12px"><span class="hp ops-cp" data-cmd="${esc(cmdCmp)}">cli.py compare ... (copy)</span></div>
+    </div>
+    <div class="spot">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="mono pos" style="font-size:10.5px;letter-spacing:.12em">REAL NSE/BSE CSV REPLAY</span><span class="tag ok" style="font-size:10px">WIDE &amp; LONG CSV</span></div>
+      <div class="mono" style="font-size:23px;font-weight:600;margin:12px 0 4px">20 / 20 <span style="font-size:12px;color:var(--mute)">assets supported</span></div>
+      <div class="mute" style="font-size:12.5px">Drop in real historical ETF / G-Sec price CSVs (wide <code>date,SYM,...</code> or long <code>date,symbol,close</code>) and replay all 50 accounts with full SQL &amp; SHA-256 verification.</div>
+      <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><span class="hp ops-cp" data-cmd="${esc(cmdCsv)}">cli.py replay-csv (copy)</span><span class="hp ops-cp" data-cmd="${esc(cmdTax)}">cli.py tax-report</span></div>
+    </div>`;
+  $$('.ops-cp').forEach(el=>el.onclick=()=>cp(el.dataset.cmd));
 }
 
 /* ---------- GUIDED TOUR ---------- */

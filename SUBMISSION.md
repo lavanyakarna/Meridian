@@ -26,7 +26,7 @@ Meridian autonomously manages **50 distinct client accounts** over **two years (
 
 ## 5. Invariants, Concurrency & Edge Conditions
 - **Invariants:** `0` IPS breaches (7 SQL rules); NAV recon err `<= ₹0.01`; `0` cash-ledger mismatches; `CHECK(quantity >= 0)` and `CHECK(balance_after_inr >= 0)`; unique `idempotency_key` blocking double fills; unbroken SHA-256 chain.
-- **Tests (`tests/`, 23 passing):** Append-only triggers, SHA-256 tamper detection, ESG exclusions, BB downgrade remediation, shared-issuer stacking (`GOVT_OF_INDIA`), **1,500+ adversarial fuzz orders** + 50 shock trials, ablation & custom stress tests, and multi-seed determinism.
+- **Tests (`tests/`, 27 passing):** Append-only triggers, SHA-256 tamper detection, ESG exclusions, BB downgrade remediation, shared-issuer stacking (`GOVT_OF_INDIA`), **1,500+ adversarial fuzz orders** + 50 shock trials, ablation & custom stress tests, FIFO tax/TLH, SIP/15% redemption, policy A/B, CSV replay & multi-seed determinism.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 *Env: Win 11 AMD64, Python 3.13.3, 12 CPUs, 18 pinned deps (`requirements.lock`), 8 bps friction, 6.3% rf.*

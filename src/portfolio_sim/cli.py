@@ -14,6 +14,11 @@ from typing import Any
 import numpy as np
 
 from portfolio_sim.analytics import print_ablation_table, run_custom_stress, run_quant_ablation
+from portfolio_sim.extensions import (
+    export_sample_prices_csv, print_cashflow_report, print_policy_diff,
+    run_cashflow_stress, run_csv_replay, run_policy_ab_diff,
+)
+from portfolio_sim.tax import compute_tax_report, print_tax_report
 from portfolio_sim.engine import SimulationSummary, run_simulation
 from portfolio_sim.ledger import PortfolioLedger
 from portfolio_sim.report import generate_html_dashboard
@@ -334,6 +339,71 @@ def cmd_stress(args: argparse.Namespace) -> int:
     )
     return 0 if ok else 1
 
+
+def cmd_tax_report(args: argparse.Namespace) -> int:
+    rep = compute_tax_report(db_path=args.db, json_out=args.json_out)
+    print_tax_report(rep)
+    if args.json_out:
+        print(f"Saved tax report JSON -> {args.json_out}")
+    return 0
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    rep = run_policy_ab_diff(
+        profile=args.profile,
+        param=args.param,
+        new_value=args.value,
+        seed=args.seed,
+        n_days=args.days,
+        num_clients=args.clients,
+        json_out=args.json_out,
+    )
+    print_policy_diff(rep)
+    if args.json_out:
+        print(f"Saved policy diff JSON -> {args.json_out}")
+    return 0 if (rep["baseline"]["breaches"] == 0 and rep["variant"]["breaches"] == 0) else 1
+
+
+def cmd_cashflow(args: argparse.Namespace) -> int:
+    rep = run_cashflow_stress(
+        db_path=args.db,
+        sip_months=args.sip_months,
+        sip_pct_of_nav=args.sip_pct,
+        redemption_pct=args.redemption_pct,
+        seed=args.seed,
+        json_out=args.json_out,
+    )
+    print_cashflow_report(rep)
+    if args.json_out:
+        print(f"Saved cashflow JSON -> {args.json_out}")
+    return 0 if rep["post_shock_ips_breaches"] == 0 else 1
+
+
+def cmd_replay_csv(args: argparse.Namespace) -> int:
+    csv_p = args.csv
+    if args.export_sample:
+        out_csv = export_sample_prices_csv(args.export_sample, seed=args.seed, n_days=args.days)
+        print(f"Exported sample wide-format CSV -> {out_csv}")
+        if not csv_p:
+            return 0
+    if not csv_p:
+        raise SystemExit("Provide --csv <path> or --export-sample <path>")
+    summary, n_days, matched = run_csv_replay(
+        csv_path=csv_p, db_path=args.db, num_clients=args.clients, seed=args.seed
+    )
+    print(f"\n=== REAL CSV MARKET REPLAY ({csv_p}: {n_days} days, {matched} assets matched) ===")
+    _print_summary(summary)
+    if args.html_out:
+        dash = generate_html_dashboard(args.db, args.html_out)
+        print(f"Saved CSV replay HTML dashboard -> {dash}")
+    ok = (
+        summary.sql_breach_rows == 0
+        and summary.max_recon_error_inr <= 0.01
+        and summary.cash_ledger_mismatch_rows == 0
+        and summary.hash_chain_valid
+    )
+    return 0 if ok else 1
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="portfolio-sim",
@@ -388,6 +458,40 @@ def build_parser() -> argparse.ArgumentParser:
     p_st.add_argument("--downgrade", default="AUTO", help="Bond ID/symbol to downgrade to BB, AUTO, or NONE")
     p_st.add_argument("--html-out", default="", help="Optional HTML dashboard output path")
     p_st.set_defaults(func=cmd_stress)
+
+    p_tx = sub.add_parser("tax-report", help="Compute Indian FIFO STCG/LTCG & unrealized Tax-Loss Harvesting report")
+    p_tx.add_argument("--db", default="artifacts/portfolio.db", help="SQLite DB path")
+    p_tx.add_argument("--json-out", default="artifacts/tax_report.json", help="Save JSON path")
+    p_tx.set_defaults(func=cmd_tax_report)
+
+    p_cp = sub.add_parser("compare", help="Run A/B policy diff overriding one IPS constraint on a cohort")
+    p_cp.add_argument("--profile", default="RETIREE", help="Cohort (RETIREE, ESG_CORE, BALANCED, TREASURY, GROWTH_HNI, ALL)")
+    p_cp.add_argument("--param", default="max_equity_pct", help="IPS field to override")
+    p_cp.add_argument("--value", type=float, default=0.20, help="New override value (e.g. 0.20 for 20%%)")
+    p_cp.add_argument("--seed", type=int, default=42, help="RNG seed")
+    p_cp.add_argument("--days", type=int, default=DEFAULT_TRADING_DAYS, help="Trading days")
+    p_cp.add_argument("--clients", type=int, default=DEFAULT_NUM_CLIENTS, help="Clients")
+    p_cp.add_argument("--json-out", default="artifacts/policy_diff.json", help="Save JSON path")
+    p_cp.set_defaults(func=cmd_compare)
+
+    p_cf = sub.add_parser("cashflow", help="Simulate monthly SIP deposits & sudden redemption liquidity shock")
+    p_cf.add_argument("--db", default="artifacts/portfolio.db", help="Starting SQLite DB path")
+    p_cf.add_argument("--sip-months", type=int, default=12, help="Number of monthly SIP inflow cycles")
+    p_cf.add_argument("--sip-pct", type=float, default=1.5, help="Monthly SIP inflow (% of NAV)")
+    p_cf.add_argument("--redemption-pct", type=float, default=15.0, help="Sudden withdrawal shock (% of NAV)")
+    p_cf.add_argument("--seed", type=int, default=42, help="RNG seed")
+    p_cf.add_argument("--json-out", default="artifacts/cashflow_stress.json", help="Save JSON path")
+    p_cf.set_defaults(func=cmd_cashflow)
+
+    p_cv = sub.add_parser("replay-csv", help="Replay real NSE/BSE ETF & bond historical prices from CSV")
+    p_cv.add_argument("--csv", default="", help="Input CSV path (wide date,SYM1,... or long date,symbol,close)")
+    p_cv.add_argument("--export-sample", default="", help="Export a ready-to-edit CSV template")
+    p_cv.add_argument("--db", default="artifacts/csv_replay.db", help="Output SQLite DB path")
+    p_cv.add_argument("--days", type=int, default=120, help="Days when exporting sample CSV")
+    p_cv.add_argument("--clients", type=int, default=DEFAULT_NUM_CLIENTS, help="Clients")
+    p_cv.add_argument("--seed", type=int, default=42, help="RNG seed")
+    p_cv.add_argument("--html-out", default="", help="Optional HTML dashboard output path")
+    p_cv.set_defaults(func=cmd_replay_csv)
 
     return parser
 
