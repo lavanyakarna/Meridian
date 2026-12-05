@@ -1,5 +1,5 @@
--- =============================================================================
--- SentinelPortfolio Analytical SQL Suite (Executed directly by ledger.py)
+﻿-- =============================================================================
+-- Meridian Analytical SQL Suite (Executed directly by ledger.py)
 -- Each query begins with a `-- name: <key>` marker so Python loads it cleanly.
 -- Uses pure standard SQLite (CTEs + Window Functions) with zero optional
 -- math-extension dependencies for 100% Windows/macOS/Linux Docker portability.

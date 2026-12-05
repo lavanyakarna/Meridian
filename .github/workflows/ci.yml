@@ -1,0 +1,18 @@
+﻿name: Meridian CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  docker-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t meridian:ci .
+
+      - name: Run simulation + pytest inside Docker
+        run: docker run --rm meridian:ci

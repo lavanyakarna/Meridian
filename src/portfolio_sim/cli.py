@@ -13,8 +13,10 @@ from typing import Any
 
 import numpy as np
 
+from portfolio_sim.analytics import print_ablation_table, run_custom_stress, run_quant_ablation
 from portfolio_sim.engine import SimulationSummary, run_simulation
 from portfolio_sim.ledger import PortfolioLedger
+from portfolio_sim.report import generate_html_dashboard
 from portfolio_sim.simulator import DEFAULT_NUM_CLIENTS, DEFAULT_TRADING_DAYS
 
 
@@ -171,6 +173,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         out_path.write_text(json.dumps(dataclasses.asdict(summary), indent=2), encoding="utf-8")
         print(f"\nSaved JSON summary -> {out_path}")
 
+    if args.html_out:
+        dash_path = generate_html_dashboard(db_path, args.html_out)
+        print(f"Saved HTML dashboard -> {dash_path}")
+
     all_ok = (
         summary.sql_breach_rows == 0
         and summary.max_recon_error_inr <= 0.01
@@ -286,6 +292,48 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     return 0 if total_breaches == 0 else 1
 
 
+
+def cmd_ablation(args: argparse.Namespace) -> int:
+    report = run_quant_ablation(
+        seed=args.seed,
+        n_days=args.days,
+        num_clients=args.clients,
+        json_out=args.json_out,
+    )
+    print_ablation_table(report)
+    if args.json_out:
+        print(f"Saved ablation JSON -> {args.json_out}")
+    ok = all(r["ips_breaches"] == 0 for r in report["strategies"][:2])
+    return 0 if ok else 1
+
+
+def cmd_stress(args: argparse.Namespace) -> int:
+    summary, dg_id = run_custom_stress(
+        db_path=args.db,
+        seed=args.seed,
+        n_days=args.days,
+        num_clients=args.clients,
+        shock_day=args.shock_day,
+        equity_drop_pct=args.equity_drop,
+        bond_drop_pct=args.bond_drop,
+        downgrade_asset=args.downgrade,
+    )
+    print(
+        f"\n=== CUSTOM STRESS SHOCK (day={args.shock_day}, eq=-{abs(args.equity_drop):.1f}%, "
+        f"bond=-{abs(args.bond_drop):.1f}%, downgrade={dg_id or 'NONE'}) ==="
+    )
+    _print_summary(summary)
+    if args.html_out:
+        dash = generate_html_dashboard(args.db, args.html_out)
+        print(f"Saved stress HTML dashboard -> {dash}")
+    ok = (
+        summary.sql_breach_rows == 0
+        and summary.max_recon_error_inr <= 0.01
+        and summary.cash_ledger_mismatch_rows == 0
+        and summary.hash_chain_valid
+    )
+    return 0 if ok else 1
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="portfolio-sim",
@@ -303,6 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--quiet-reports", action="store_true", help="Skip printing SQL analytical tables")
     p_run.add_argument("--top-n", type=int, default=10, help="Rows shown in top-clients leaderboard")
     p_run.add_argument("--json-out", default="artifacts/summary.json", help="Save JSON summary path")
+    p_run.add_argument("--html-out", default="artifacts/dashboard.html", help="Save offline HTML dashboard path")
     p_run.set_defaults(func=cmd_run)
 
     p_ver = sub.add_parser("verify", help="Independently verify all SQL invariants & SHA-256 hash chain")
@@ -320,6 +369,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_ben.add_argument("--days", type=int, default=DEFAULT_TRADING_DAYS, help="Trading days per run")
     p_ben.add_argument("--clients", type=int, default=DEFAULT_NUM_CLIENTS, help="Clients per run")
     p_ben.set_defaults(func=cmd_benchmark)
+
+    p_ab = sub.add_parser("ablation", help="Compare GMM regime model vs regime-blind & passive 60/40, 1/N benchmarks")
+    p_ab.add_argument("--seed", type=int, default=42, help="RNG seed")
+    p_ab.add_argument("--days", type=int, default=DEFAULT_TRADING_DAYS, help="Trading days")
+    p_ab.add_argument("--clients", type=int, default=DEFAULT_NUM_CLIENTS, help="Number of clients")
+    p_ab.add_argument("--json-out", default="artifacts/ablation.json", help="Save ablation JSON path")
+    p_ab.set_defaults(func=cmd_ablation)
+
+    p_st = sub.add_parser("stress", help="Inject an unseen custom adversarial market shock & verify 0 breaches")
+    p_st.add_argument("--db", default="artifacts/stress.db", help="Output SQLite DB path")
+    p_st.add_argument("--seed", type=int, default=42, help="RNG seed")
+    p_st.add_argument("--days", type=int, default=DEFAULT_TRADING_DAYS, help="Trading days")
+    p_st.add_argument("--clients", type=int, default=DEFAULT_NUM_CLIENTS, help="Number of clients")
+    p_st.add_argument("--shock-day", type=int, default=250, help="Trading day to inject shock")
+    p_st.add_argument("--equity-drop", type=float, default=25.0, help="Overnight equity crash (%)")
+    p_st.add_argument("--bond-drop", type=float, default=8.0, help="Duration-scaled bond drop (%)")
+    p_st.add_argument("--downgrade", default="AUTO", help="Bond ID/symbol to downgrade to BB, AUTO, or NONE")
+    p_st.add_argument("--html-out", default="", help="Optional HTML dashboard output path")
+    p_st.set_defaults(func=cmd_stress)
 
     return parser
 
