@@ -11,7 +11,16 @@
   </a>
 </p>
 
-> **Live Interactive Dashboard:** **[meridian-seven-liard.vercel.app](https://meridian-seven-liard.vercel.app/)** *(100% self-contained single HTML file — also works fully offline via `artifacts/dashboard.html`)*
+<div align="center">
+
+### [🚀 Launch Live Interactive Dashboard → `meridian-seven-liard.vercel.app`](https://meridian-seven-liard.vercel.app/)
+
+[![Open Live App](https://img.shields.io/badge/▶%20OPEN%20LIVE%20DASHBOARD-meridian--seven--liard.vercel.app-10b981?style=for-the-badge)](https://meridian-seven-liard.vercel.app/)
+[![Backup Mirror](https://img.shields.io/badge/GitHub%20Pages%20Mirror-Live-0f172a?style=for-the-badge)](https://lavanyakarna.github.io/yubi-challenge-portfolio/)
+
+<sub><i>Self-contained single-file dashboard · works online or offline via <code>artifacts/dashboard.html</code></i></sub>
+
+</div>
 
 Deterministic multi-agent portfolio management across **50 distinct client accounts**, **20 multi-asset instruments**, and **504 trading days** (25,200 account-days) with **zero compliance breaches**, a tamper-evident **SQLite WAL + SHA-256 ledger**, **Indian FIFO tax-lot & TLH engine**, **SIP / redemption liquidity simulator**, **real NSE/BSE CSV replay**, and a self-contained **offline interactive HTML audit dashboard**.
 

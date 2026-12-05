@@ -2,6 +2,7 @@
 Candidate Name: Lavanya Karna
 Institution & Roll Identifier: Vellore Institute of Technology, Bhopal | 23BAI10088
 GitHub Repository Link: https://github.com/lavanyakarna/yubi-challenge-portfolio
+Live Dashboard: https://meridian-seven-liard.vercel.app/
 Target Commit Hash: See final HEAD SHA submitted to coordinator (code commit: 1ddbe043ea63681d59676bee4ccd4fd80a64e587)
 
 ## 1. Problem Definition
