@@ -1,8 +1,8 @@
 ﻿Submission Header: Problem 5 – Autonomous Portfolio Management System (Meridian)
 Candidate Name: Lavanya Karna
-Institution & Roll Identifier: Vellore Institute of Technology,Bhopal | 23BAI10088
+Institution & Roll Identifier: Vellore Institute of Technology, Bhopal | 23BAI10088
 GitHub Repository Link: https://github.com/lavanyakarna/yubi-challenge-portfolio
-Target Commit Hash: See final HEAD SHA submitted to coordinator (code commit: 37c6717d2881e737cca12175506bf0ff6c4d8615)
+Target Commit Hash: See final HEAD SHA submitted to coordinator (code commit: 1ddbe043ea63681d59676bee4ccd4fd80a64e587)
 
 ## 1. Problem Definition
 Meridian autonomously manages **50 distinct client accounts** over **two years (504 trading days = 25,200 account-days)** across 20 multi-asset instruments (`GOVT_BOND`, `CORP_BOND`, `EQUITY`, `GOLD`, `LIQUID`), rebalancing under shocks, friction, and downgrades with **zero compliance breaches or unsuitable trades**.
@@ -51,8 +51,8 @@ Meridian autonomously manages **50 distinct client accounts** over **two years (
 - **10× Scale (500 accounts / 5,000 days):** Single-process SLSQP and SQLite write lock bottleneck first. Remediation: parallelize per-client solves across worker processes and migrate to range-partitioned PostgreSQL with `COPY` batching.
 
 ## 8. AI Assistance Audit Log (Mandatory)
-- **Tools Used:** Arena.ai Agent Mode (architecture, coding, debugging, dashboard) and  Claude.
+- **Tools Used:** Arena.ai Agent Mode (architecture, coding, debugging, dashboard) and Claude.
 - **Defects Caught & Fixed:**
-  1. *SLSQP Churn & Issuer Bug:* Numerical gradients + separate `GSEC-5Y`/`GSEC-10Y` constraints (sharing `GOVT_OF_INDIA`) caused `110.151s` runtime and `11,916` clipped/rejected orders. Fixed via analytical Jacobians and shared issuer vectors (`9.7×` speedup, `0` clips).
-  2. *Incompatible Rewrite:* Rejected an AI-proposed `src/yubi/` module using non-standard SQLite `SQRT()`/`POW()` and Python 3.11 pins.
-  3. *CLI & UI Bugs:* Fixed an `if args.html_out:` indent bug in `cli.py` and a tooltip multiplying already-percent `confidence` (`88.0`) by `100`.
+ 1. *SLSQP Churn & Issuer Bug:* Numerical gradients + separate `GSEC-5Y`/`GSEC-10Y` constraints (sharing `GOVT_OF_INDIA`) caused `110.151s` runtime and `11,916` clipped/rejected orders. Fixed via analytical Jacobians and shared issuer vectors (`9.7×` speedup, `0` clips).
+ 2. *Incompatible Rewrite:* Rejected an AI-proposed `src/yubi/` module using non-standard SQLite `SQRT()`/`POW()` and Python 3.11 pins.
+ 3. *CLI & UI Bugs:* Fixed an `if args.html_out:` indent bug in `cli.py` and a tooltip multiplying already-percent `confidence` (`88.0`) by `100`.

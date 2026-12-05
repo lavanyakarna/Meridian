@@ -1,17 +1,17 @@
 ﻿# Meridian — Autonomous Portfolio Management System
 
-[![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-GitHub_Pages-10b981?style=for-the-badge)](https://lavanyakarna.github.io/yubi-challenge-portfolio/)
+[![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-Vercel-10b981?style=for-the-badge)](https://meridian-seven-liard.vercel.app/)
 [![CI](https://img.shields.io/github/actions/workflow/status/lavanyakarna/yubi-challenge-portfolio/ci.yml?branch=master&style=for-the-badge&label=Meridian%20CI)](https://github.com/lavanyakarna/yubi-challenge-portfolio/actions)
 [![Tests](https://img.shields.io/badge/pytest-27%2F27_passing-10b981?style=for-the-badge)](tests/)
 [![Breaches](https://img.shields.io/badge/IPS_Breaches-0%20%2F%2075%2C600-10b981?style=for-the-badge)](sql/analytics_queries.sql)
 
 <p align="center">
-  <a href="https://lavanyakarna.github.io/yubi-challenge-portfolio/">
+  <a href="https://meridian-seven-liard.vercel.app/">
     <img src="docs/screenshots/01-intro.png" alt="Meridian Opening Screen" width="100%" />
   </a>
 </p>
 
-> **Live Interactive Dashboard:** **[lavanyakarna.github.io/yubi-challenge-portfolio](https://lavanyakarna.github.io/yubi-challenge-portfolio/)** *(100% self-contained single HTML file — also works fully offline via `artifacts/dashboard.html`)*
+> **Live Interactive Dashboard:** **[meridian-seven-liard.vercel.app](https://meridian-seven-liard.vercel.app/)** *(100% self-contained single HTML file — also works fully offline via `artifacts/dashboard.html`)*
 
 Deterministic multi-agent portfolio management across **50 distinct client accounts**, **20 multi-asset instruments**, and **504 trading days** (25,200 account-days) with **zero compliance breaches**, a tamper-evident **SQLite WAL + SHA-256 ledger**, **Indian FIFO tax-lot & TLH engine**, **SIP / redemption liquidity simulator**, **real NSE/BSE CSV replay**, and a self-contained **offline interactive HTML audit dashboard**.
 
