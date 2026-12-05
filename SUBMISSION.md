@@ -2,7 +2,7 @@
 Candidate Name: Lavanya Karna
 Institution & Roll Identifier: Vellore Institute of Technology,Bhopal | 23BAI10088
 GitHub Repository Link: https://github.com/lavanyakarna/yubi-challenge-portfolio
-Target Commit Hash: See frozen HEAD commit submitted to campus coordinator (self-referential SHA cannot be embedded in its own commit)
+Target Commit Hash: See final HEAD SHA submitted to coordinator (code commit: 37c6717d2881e737cca12175506bf0ff6c4d8615)
 
 ## 1. Problem Definition
 Meridian autonomously manages **50 distinct client accounts** over **two years (504 trading days = 25,200 account-days)** across 20 multi-asset instruments (`GOVT_BOND`, `CORP_BOND`, `EQUITY`, `GOLD`, `LIQUID`), rebalancing under shocks, friction, and downgrades with **zero compliance breaches or unsuitable trades**.
@@ -51,7 +51,7 @@ Meridian autonomously manages **50 distinct client accounts** over **two years (
 - **10× Scale (500 accounts / 5,000 days):** Single-process SLSQP and SQLite write lock bottleneck first. Remediation: parallelize per-client solves across worker processes and migrate to range-partitioned PostgreSQL with `COPY` batching.
 
 ## 8. AI Assistance Audit Log (Mandatory)
-- **Tools Used:** Arena.ai Agent Mode (architecture, coding, debugging, dashboard) and [add any other AI tool used].
+- **Tools Used:** Arena.ai Agent Mode (architecture, coding, debugging, dashboard) and  Claude.
 - **Defects Caught & Fixed:**
   1. *SLSQP Churn & Issuer Bug:* Numerical gradients + separate `GSEC-5Y`/`GSEC-10Y` constraints (sharing `GOVT_OF_INDIA`) caused `110.151s` runtime and `11,916` clipped/rejected orders. Fixed via analytical Jacobians and shared issuer vectors (`9.7×` speedup, `0` clips).
   2. *Incompatible Rewrite:* Rejected an AI-proposed `src/yubi/` module using non-standard SQLite `SQRT()`/`POW()` and Python 3.11 pins.
