@@ -1,5 +1,18 @@
 ﻿# Meridian — Autonomous Portfolio Management System
 
+[![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-GitHub_Pages-10b981?style=for-the-badge)](https://lavanyakarna.github.io/yubi-challenge-portfolio/)
+[![CI](https://img.shields.io/github/actions/workflow/status/lavanyakarna/yubi-challenge-portfolio/ci.yml?branch=master&style=for-the-badge&label=Meridian%20CI)](https://github.com/lavanyakarna/yubi-challenge-portfolio/actions)
+[![Tests](https://img.shields.io/badge/pytest-27%2F27_passing-10b981?style=for-the-badge)](tests/)
+[![Breaches](https://img.shields.io/badge/IPS_Breaches-0%20%2F%2075%2C600-10b981?style=for-the-badge)](sql/analytics_queries.sql)
+
+<p align="center">
+  <a href="https://lavanyakarna.github.io/yubi-challenge-portfolio/">
+    <img src="docs/screenshots/01-intro.png" alt="Meridian Opening Screen" width="100%" />
+  </a>
+</p>
+
+> **Live Interactive Dashboard:** **[lavanyakarna.github.io/yubi-challenge-portfolio](https://lavanyakarna.github.io/yubi-challenge-portfolio/)** *(100% self-contained single HTML file — also works fully offline via `artifacts/dashboard.html`)*
+
 Deterministic multi-agent portfolio management across **50 distinct client accounts**, **20 multi-asset instruments**, and **504 trading days** (25,200 account-days) with **zero compliance breaches**, a tamper-evident **SQLite WAL + SHA-256 ledger**, **Indian FIFO tax-lot & TLH engine**, **SIP / redemption liquidity simulator**, **real NSE/BSE CSV replay**, and a self-contained **offline interactive HTML audit dashboard**.
 
 ---
@@ -22,6 +35,78 @@ Open **artifacts/dashboard.html** in any browser (works fully offline).
 
 ---
 
+## Dashboard Gallery
+
+<p align="center">
+  <img src="docs/screenshots/02-hero-globe.png" alt="Meridian Overview Hero and 3D Globe" width="100%" />
+  <br /><sub><b>Overview Hero</b> — Live SQL & SHA-256 telemetry ticker with interactive 3D Meridian cohort sphere</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/03-kpis-pipeline.png" alt="Fleet KPIs and Five-Agent Pipeline" width="100%" /><br />
+      <sub><b>Fleet KPIs &amp; 5-Agent Pipeline</b> — ₹93.47 Cr ending value, 0 breaches, live packet flow</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/04-wealth-simulator.png" alt="Interactive What-If Wealth Simulator" width="100%" /><br />
+      <sub><b>What-If Wealth Simulator</b> — Interactive deposit slider vs. 3% savings baseline</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/05-replay-motion.png" alt="504-Day 2-Year Replay" width="100%" /><br />
+      <sub><b>504-Day Replay in Motion</b> — Play/scrub across all 5 cohorts, regimes &amp; crisis pulses</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/06-replay-comparison.png" alt="Trade Histogram and Cohort Comparison" width="100%" /><br />
+      <sub><b>Daily Trade Activity &amp; Cohort Comparison</b> — Live fleet mix, diverging bars &amp; Ablation tab</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/07-accounts-directory.png" alt="All 50 Client Accounts Directory" width="100%" /><br />
+      <sub><b>50-Account Directory</b> — Search, filter, CSV export &amp; live 2-year mini sparklines</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/08-market-moods-wave.png" alt="Causal GMM Market Moods Volatility Wave" width="100%" /><br />
+      <sub><b>Causal GMM Market Moods</b> — Zero-lookahead 20d volatility wave &amp; regime confidence</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/09-regime-attribution.png" alt="Regime Attribution Cards" width="100%" /><br />
+      <sub><b>Regime Attribution</b> — Daily bps return, realized vol &amp; equity/cash mix per detected mood</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/10-risk-return-map.png" alt="50-Account Risk vs Return Scatter Map" width="100%" /><br />
+      <sub><b>Risk vs. Return Map</b> — All 50 portfolios mapped with top-Sharpe pulsing halo (CLT-050)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/11-risk-return-tooltip.png" alt="Interactive Client Scatter Tooltip" width="100%" /><br />
+      <sub><b>Client Hover &amp; Drill-Down</b> — Click any bubble to inspect holdings &amp; headroom rings</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/12-crisis-shocks.png" alt="Four Injected Crisis Shocks" width="100%" /><br />
+      <sub><b>Crisis Stress Shocks</b> — All 4 injected shocks survived with 0 compliance breaches</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/13-safety-lab-gate.png" alt="Safety Lab 11-Rule Physics Compliance Gate" width="100%" /><br />
+      <sub><b>Safety Lab (5 Tabs)</b> — Interactive 11-rule physics gate, Trade Tester, SHA-256, SQL &amp; Tax/Ops</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/14-guided-tour.png" alt="Interactive 5-Step Guided Tour" width="100%" /><br />
+      <sub><b>Built-In Guided Tour</b> — 5-step interactive walkthrough for reviewers &amp; non-technical users</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Architecture Flow
 
 ~~~text
@@ -41,7 +126,7 @@ SQLite WAL Ledger (11 tables, 6 append-only triggers, SHA-256 hash chain)
         |
         +---> FIFO Tax & TLH | SIP/Redemption | Policy A/B | GMM Ablation | Stress CLI
         v
-Offline Interactive Dashboard (artifacts/dashboard.html)
+Offline Interactive Dashboard (artifacts/dashboard.html -> GitHub Pages docs/index.html)
 ~~~
 
 ---
@@ -91,8 +176,11 @@ yubi-challenge-portfolio/
 ├── .github/workflows/ci.yml   # Automated Docker build + pytest CI
 ├── Dockerfile                 # python:3.13-slim, non-root appuser
 ├── Makefile                   # Convenience targets
-├── README.md                  # Architecture & run commands
+├── README.md                  # Architecture, screenshots & live demo link
 ├── SUBMISSION.md              # Concise <=800-word technical report
+├── docs/
+│   ├── index.html             # Live GitHub Pages interactive dashboard
+│   └── screenshots/           # 14 verified dashboard screenshots
 ├── pyproject.toml             # Package metadata
 ├── requirements.lock          # 18 strictly pinned dependencies
 ├── sql/
