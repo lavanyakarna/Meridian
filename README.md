@@ -1,4 +1,4 @@
-﻿# Meridian — Autonomous Portfolio Management System
+﻿# Meridian - Autonomous Portfolio Management System
 
 [![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-Vercel-10b981?style=for-the-badge)](https://meridian-seven-liard.vercel.app/)
 [![CI](https://img.shields.io/github/actions/workflow/status/lavanyakarna/yubi-challenge-portfolio/ci.yml?branch=master&style=for-the-badge&label=Meridian%20CI)](https://github.com/lavanyakarna/yubi-challenge-portfolio/actions)
